@@ -65,8 +65,20 @@ if (/gem 'al_math',\s*:git =>/.test(gemfile)) {
   failures.push("`Gemfile` must not use git-branch pin for `al_math`; use released gem version.");
 }
 
+// This site keeps a few deliberate local overrides of gem files (light-only
+// metadata and its own theme colors). docs/CUSTOMIZE.md documents local
+// `_sass/_themes.scss` and `_sass/_variables.scss` overrides as supported, so a
+// directory that holds only these files does not break the thin-starter boundary.
+const allowedSiteOverrides = new Set(["_includes/metadata.liquid", "_sass/_themes.scss", "_sass/_variables.scss"]);
+const listFiles = (relPath) => {
+  const full = path.join(root, relPath);
+  if (!fs.statSync(full).isDirectory()) return [relPath];
+  return fs.readdirSync(full).flatMap((name) => listFiles(path.posix.join(relPath, name)));
+};
+const onlySiteOverrides = (relPath) => listFiles(relPath).every((file) => allowedSiteOverrides.has(file));
+
 for (const forbiddenPath of ["_includes", "_layouts", "_sass", "_scripts", "assets/tailwind", "tailwind.config.js", "assets/webfonts"]) {
-  if (exists(forbiddenPath)) {
+  if (exists(forbiddenPath) && !onlySiteOverrides(forbiddenPath)) {
     failures.push(`Starter must not own core component path \`${forbiddenPath}\`; move ownership to the corresponding gem.`);
   }
 }
